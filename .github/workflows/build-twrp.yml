@@ -53,46 +53,18 @@ jobs:
       - name: 放入设备树
         run: |
           mkdir -p ~/twrp/device/zte
+          rm -rf ~/twrp/device/zte/P720S15
           cp -r $GITHUB_WORKSPACE/device/zte/P720S15 ~/twrp/device/zte/
-          echo "=========== 探查 TWRP 源码树 ==========="
-          cd ~/twrp
-          echo "--- 顶层目录 ---"
-          ls -d */ | head -30
-          echo "--- vendor/twrp ---"
-          ls -R vendor/twrp 2>/dev/null | head -30 || echo "不存在 vendor/twrp"
-          echo "--- vendor/twrp/config ---"
-          ls vendor/twrp/config 2>/dev/null || echo "不存在 config 目录"
-          echo "--- bootable/recovery ---"
-          ls bootable/recovery 2>/dev/null | head -25 || echo "不存在 bootable/recovery"
-          echo "--- bootable/recovery 是否是 TWRP ---"
-          grep -c "TWRP" bootable/recovery/Android.mk 2>/dev/null || echo "Android.mk 无 TWRP 字样"
-          echo "--- 所有 twrp 相关 mk ---"
-          find . -maxdepth 4 -name "common.mk" -path "*twrp*" 2>/dev/null | head -10
-          echo "========================================="
           cd ~/twrp/device/zte/P720S15/prebuilt
           if [ -f kernel.xz ] && [ ! -f kernel ]; then
             echo "解压内核..."
             xz -d kernel.xz
           fi
           ls -la
+          ls -la ~/twrp/device/zte/P720S15
 
       - name: 修正设备树
         run: |
-          echo "=========== 探查 TWRP 源码树 ==========="
-          cd ~/twrp
-          echo "--- 顶层目录 ---"
-          ls -d */ | head -30
-          echo "--- vendor/twrp ---"
-          ls -R vendor/twrp 2>/dev/null | head -30 || echo "不存在 vendor/twrp"
-          echo "--- vendor/twrp/config ---"
-          ls vendor/twrp/config 2>/dev/null || echo "不存在 config 目录"
-          echo "--- bootable/recovery ---"
-          ls bootable/recovery 2>/dev/null | head -25 || echo "不存在 bootable/recovery"
-          echo "--- bootable/recovery 是否是 TWRP ---"
-          grep -c "TWRP" bootable/recovery/Android.mk 2>/dev/null || echo "Android.mk 无 TWRP 字样"
-          echo "--- 所有 twrp 相关 mk ---"
-          find . -maxdepth 4 -name "common.mk" -path "*twrp*" 2>/dev/null | head -10
-          echo "========================================="
           cd ~/twrp/device/zte/P720S15
           rm -f vendorsetup.sh
           cat > device.mk <<'MKEOF'
@@ -124,8 +96,29 @@ jobs:
           BOARD_USES_RECOVERY_AS_BOOT := false
           BOARD_RECOVERYIMAGE_PARTITION_SIZE := 67108864
           MKEOF
+          echo "--- 设备树文件 ---"
+          ls -la .
           echo "--- 关键项 ---"
           grep -n -E "TW_THEME|SCREEN_|RECOVERY_AS_BOOT|TARGET_PREBUILT_KERNEL" BoardConfig.mk
+
+      - name: 诊断源码树
+        run: |
+          cd ~/twrp
+          {
+            echo "=== vendor/twrp/config ==="
+            ls -la vendor/twrp/config 2>&1
+            echo "=== vendor/twrp/Android.mk 前 20 行 ==="
+            head -20 vendor/twrp/Android.mk 2>&1
+            echo "=== bootable/recovery ==="
+            ls bootable/recovery 2>&1 | head -30
+            echo "=== TWRP 标志计数 ==="
+            grep -c "TWRP" bootable/recovery/Android.mk 2>&1
+            echo "=== 设备树内容 ==="
+            ls -la device/zte/P720S15 2>&1
+            echo "=== BoardConfig 尾部 ==="
+            tail -22 device/zte/P720S15/BoardConfig.mk 2>&1
+          } > /tmp/probe.log 2>&1
+          cat /tmp/probe.log
 
       - name: 编译 recovery
         run: |
@@ -135,24 +128,25 @@ jobs:
           source build/envsetup.sh
           lunch twrp_P720S15-eng > /tmp/lunch.log 2>&1
           cat /tmp/lunch.log
-          echo "TARGET_PRODUCT=$TARGET_PRODUCT  TARGET_ARCH=$TARGET_ARCH  TW_THEME=$TW_THEME"
+          echo "TARGET_PRODUCT=$TARGET_PRODUCT"
+          echo "TARGET_ARCH=$TARGET_ARCH"
+          echo "TW_THEME=$TW_THEME"
+          echo "===== 检查 recovery 是否在构建列表 ====="
+          (get_build_var PRODUCT_PACKAGES 2>/dev/null || true) | tr ' ' '\n' | grep -i -E "recovery|twrp|minui|busybox" | head -20 || echo "!! 产品包里没有 recovery/twrp"
 
           OUT=out/target/product/P720S15
           mkdir -p $OUT/root/system/bin $OUT/root/system/etc
 
-          echo "===== 第一步：构建 systemimage（生成系统根暂存目录）====="
-          if ! mka systemimage -j$(nproc) > /tmp/build1.log 2>&1; then
-            echo "systemimage 构建失败，继续尝试 recoveryimage"
-          fi
+          echo "===== 第一步：构建 systemimage ====="
+          mka systemimage -j$(nproc) > /tmp/build1.log 2>&1 || echo "systemimage 失败（继续）"
           tail -5 /tmp/build1.log || true
 
           echo "===== 第二步：构建 recoveryimage ====="
           if mka recoveryimage -j$(nproc) > /tmp/build.log 2>&1; then
             echo "编译成功"
           else
-            echo "===== 编译失败，错误摘要 ====="
+            echo "===== 编译失败 ====="
             grep -n -E "error:|FAILED|No rule|ninja: build stopped" /tmp/build.log | tail -25 || true
-            echo "===== 末尾 40 行 ====="
             tail -40 /tmp/build.log || true
             grep -E "error:|FAILED|No rule|ninja: build stopped" /tmp/build.log | tail -5 | while IFS= read -r line; do
               echo "::error::$line"
@@ -168,6 +162,7 @@ jobs:
           cp /tmp/build.log out/ 2>/dev/null || true
           cp /tmp/build1.log out/ 2>/dev/null || true
           cp /tmp/lunch.log out/ 2>/dev/null || true
+          cp /tmp/probe.log out/ 2>/dev/null || true
           P=~/twrp/out/target/product/P720S15
           echo "=== 产物目录 ==="
           ls -la $P/ 2>/dev/null | head -40

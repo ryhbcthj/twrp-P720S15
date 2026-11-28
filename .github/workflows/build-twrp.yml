@@ -110,7 +110,9 @@ jobs:
           echo "TARGET_PRODUCT=$TARGET_PRODUCT"
           echo "TARGET_ARCH=$TARGET_ARCH"
           echo "TW_THEME=$TW_THEME"
-          if mka recoveryimage -j$(nproc) > /tmp/build.log 2>&1; then
+          # recovery-as-boot 模式下，真实产物是 boot.img（没有 recovery 分区）
+          echo "===== 开始编译 bootimage + recoveryimage ====="
+          if mka bootimage recoveryimage -j$(nproc) > /tmp/build.log 2>&1; then
             echo "编译成功"
           else
             echo "===== 编译失败，错误摘要 ====="
@@ -131,8 +133,15 @@ jobs:
           mkdir -p out
           cp /tmp/build.log out/ 2>/dev/null || true
           cp /tmp/lunch.log out/ 2>/dev/null || true
-          cp ~/twrp/out/target/product/P720S15/recovery.img out/ 2>/dev/null || true
-          cp ~/twrp/out/target/product/P720S15/recovery.tar out/ 2>/dev/null || true
+          P=~/twrp/out/target/product/P720S15
+          echo "=== 产物目录 ==="
+          ls -la $P/ 2>/dev/null | head -40
+          for f in boot.img recovery.img recovery.tar vendor_boot.img; do
+            if [ -f "$P/$f" ]; then
+              cp "$P/$f" out/
+              echo "已收集: $f  ($(stat -c%s $P/$f) 字节)"
+            fi
+          done
           ls -la out/ || true
 
       - name: 上传产物

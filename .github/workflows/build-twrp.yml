@@ -72,13 +72,15 @@ jobs:
           MKEOF
           cat > twrp_P720S15.mk <<'MKEOF'
           $(call inherit-product, $(SRC_TARGET_DIR)/product/core_64_bit_only.mk)
-          $(call inherit-product-if-exists, vendor/twrp/config/common.mk)
+          $(call inherit-product, vendor/twrp/config/common.mk)
 
           PRODUCT_DEVICE := P720S15
           PRODUCT_NAME := twrp_P720S15
           PRODUCT_BRAND := ZTE
           PRODUCT_MODEL := ZTE 7551N
           PRODUCT_MANUFACTURER := ZTE
+
+          PRODUCT_PACKAGES += recovery
 
           PRODUCT_PROPERTY_OVERRIDES += \
               ro.hardware=ums9620_2h10 \

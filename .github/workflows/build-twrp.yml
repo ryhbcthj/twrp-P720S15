@@ -54,6 +54,21 @@ jobs:
         run: |
           mkdir -p ~/twrp/device/zte
           cp -r $GITHUB_WORKSPACE/device/zte/P720S15 ~/twrp/device/zte/
+          echo "=========== 探查 TWRP 源码树 ==========="
+          cd ~/twrp
+          echo "--- 顶层目录 ---"
+          ls -d */ | head -30
+          echo "--- vendor/twrp ---"
+          ls -R vendor/twrp 2>/dev/null | head -30 || echo "不存在 vendor/twrp"
+          echo "--- vendor/twrp/config ---"
+          ls vendor/twrp/config 2>/dev/null || echo "不存在 config 目录"
+          echo "--- bootable/recovery ---"
+          ls bootable/recovery 2>/dev/null | head -25 || echo "不存在 bootable/recovery"
+          echo "--- bootable/recovery 是否是 TWRP ---"
+          grep -c "TWRP" bootable/recovery/Android.mk 2>/dev/null || echo "Android.mk 无 TWRP 字样"
+          echo "--- 所有 twrp 相关 mk ---"
+          find . -maxdepth 4 -name "common.mk" -path "*twrp*" 2>/dev/null | head -10
+          echo "========================================="
           cd ~/twrp/device/zte/P720S15/prebuilt
           if [ -f kernel.xz ] && [ ! -f kernel ]; then
             echo "解压内核..."
@@ -63,6 +78,21 @@ jobs:
 
       - name: 修正设备树
         run: |
+          echo "=========== 探查 TWRP 源码树 ==========="
+          cd ~/twrp
+          echo "--- 顶层目录 ---"
+          ls -d */ | head -30
+          echo "--- vendor/twrp ---"
+          ls -R vendor/twrp 2>/dev/null | head -30 || echo "不存在 vendor/twrp"
+          echo "--- vendor/twrp/config ---"
+          ls vendor/twrp/config 2>/dev/null || echo "不存在 config 目录"
+          echo "--- bootable/recovery ---"
+          ls bootable/recovery 2>/dev/null | head -25 || echo "不存在 bootable/recovery"
+          echo "--- bootable/recovery 是否是 TWRP ---"
+          grep -c "TWRP" bootable/recovery/Android.mk 2>/dev/null || echo "Android.mk 无 TWRP 字样"
+          echo "--- 所有 twrp 相关 mk ---"
+          find . -maxdepth 4 -name "common.mk" -path "*twrp*" 2>/dev/null | head -10
+          echo "========================================="
           cd ~/twrp/device/zte/P720S15
           rm -f vendorsetup.sh
           cat > device.mk <<'MKEOF'

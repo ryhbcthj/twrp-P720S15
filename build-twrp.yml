@@ -1,0 +1,94 @@
+name: Build TWRP for ZTE P720S15
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 350
+
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v4
+
+      - name: 释放磁盘空间
+        run: |
+          echo "=== 清理前 ==="
+          df -h /
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /opt/ghc
+          sudo rm -rf "/usr/local/share/boost"
+          sudo rm -rf "$AGENT_TOOLSDIRECTORY"
+          sudo rm -rf /usr/local/lib/android
+          sudo rm -rf /opt/hostedtoolcache/CodeQL
+          sudo apt-get clean
+          echo "=== 清理后 ==="
+          df -h /
+
+      - name: 安装依赖
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            bc bison build-essential ccache curl flex g++-multilib gcc-multilib \
+            git gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev \
+            lib32z1-dev libelf-dev liblz4-tool libsdl1.2-dev libssl-dev \
+            libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools \
+            xsltproc zip zlib1g-dev python3 openjdk-11-jdk
+
+      - name: 缓存 repo 工具
+        run: |
+          mkdir -p ~/bin
+          curl -s https://storage.googleapis.com/git-repo-downloads/repo > ~/bin/repo
+          chmod a+x ~/bin/repo
+          echo "$HOME/bin" >> $GITHUB_PATH
+
+      - name: 同步 TWRP 12.1 源码
+        run: |
+          mkdir -p ~/twrp
+          cd ~/twrp
+          git config --global user.name "ci"
+          git config --global user.email "ci@example.com"
+          repo init --depth=1 -u https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp.git -b twrp-12.1
+          repo sync -j8 --force-sync --no-clone-bundle --no-tags
+          df -h /
+
+      - name: 放入设备树
+        run: |
+          mkdir -p ~/twrp/device/zte
+          cp -r $GITHUB_WORKSPACE/device/zte/P720S15 ~/twrp/device/zte/
+          cd ~/twrp/device/zte/P720S15/prebuilt
+          # 内核以 xz 压缩存放（原始 36.8 MB 超过网页上传 25 MB 限制）
+          if [ -f kernel.xz ] && [ ! -f kernel ]; then
+            echo "解压内核..."
+            xz -d kernel.xz
+          fi
+          ls -la
+          ls -la ~/twrp/device/zte/P720S15
+
+      - name: 编译 recovery
+        run: |
+          cd ~/twrp
+          export ALLOW_MISSING_DEPENDENCIES=true
+          export LC_ALL=C
+          source build/envsetup.sh
+          lunch twrp_P720S15-eng
+          mka recoveryimage -j$(nproc) 2>&1 | tail -80
+
+      - name: 收集产物
+        run: |
+          mkdir -p out
+          find ~/twrp/out/target/product/P720S15 -maxdepth 1 -name "recovery*.img" -o -maxdepth 1 -name "*.img" | head -20
+          cp ~/twrp/out/target/product/P720S15/recovery.img out/ 2>/dev/null || true
+          cp ~/twrp/out/target/product/P720S15/recovery.tar out/ 2>/dev/null || true
+          ls -la out/ || true
+
+      - name: 上传产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: twrp-P720S15
+          path: out/
+          if-no-files-found: warn
+          retention-days: 30

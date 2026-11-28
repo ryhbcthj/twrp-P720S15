@@ -115,7 +115,10 @@ jobs:
           echo "TARGET_ARCH=$TARGET_ARCH"
           echo "TW_THEME=$TW_THEME"
           # recovery-as-boot 模式下，真实产物是 boot.img（没有 recovery 分区）
-          echo "===== 开始编译 recoveryimage ====="
+          echo "===== 预建系统根暂存目录（单独编 recovery 时不会自动生成）====="
+mkdir -p out/target/product/P720S15/root/system/bin
+mkdir -p out/target/product/P720S15/root/system/etc
+echo "===== 开始编译 recoveryimage ====="
           if mka recoveryimage -j$(nproc) > /tmp/build.log 2>&1; then
             echo "编译成功"
           else

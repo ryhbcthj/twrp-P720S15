@@ -93,6 +93,10 @@ jobs:
           DEVICE_RESOLUTION := 720x1612
           TW_MAX_BRIGHTNESS := 2047
           TW_DEFAULT_BRIGHTNESS := 128
+
+          # ===== 生成独立 recovery.img（不用 recovery-as-boot）=====
+          BOARD_USES_RECOVERY_AS_BOOT := false
+          BOARD_RECOVERYIMAGE_PARTITION_SIZE := 67108864
           MKEOF
           echo "--- BoardConfig.mk 关键项 ---"
           grep -n -E "TW_THEME|SCREEN_|DEVICE_RESOLUTION|TARGET_PREBUILT_KERNEL|BOARD_BOOT_HEADER" BoardConfig.mk
@@ -111,8 +115,8 @@ jobs:
           echo "TARGET_ARCH=$TARGET_ARCH"
           echo "TW_THEME=$TW_THEME"
           # recovery-as-boot 模式下，真实产物是 boot.img（没有 recovery 分区）
-          echo "===== 开始编译 bootimage + recoveryimage ====="
-          if mka bootimage recoveryimage -j$(nproc) > /tmp/build.log 2>&1; then
+          echo "===== 开始编译 recoveryimage ====="
+          if mka recoveryimage -j$(nproc) > /tmp/build.log 2>&1; then
             echo "编译成功"
           else
             echo "===== 编译失败，错误摘要 ====="

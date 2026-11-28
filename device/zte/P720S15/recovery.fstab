@@ -1,0 +1,25 @@
+# TWRP fstab — ZTE 7551N / P720S15 (ums9620_2h10)
+# 基于设备真实 /vendor/etc/fstab.ums9620_2h10 改写
+#
+# 语法: <mount point> <fs type> <device> <flags>
+
+# ---------- 动态分区（在 super 里，logical） ----------
+/system          ext4    /dev/block/mapper/system         flags=display="System";slotselect;logical
+/system_root     ext4    /dev/block/mapper/system         flags=display="System";slotselect;logical
+/system_ext      ext4    /dev/block/mapper/system_ext     flags=display="System Ext";slotselect;logical
+/vendor          ext4    /dev/block/mapper/vendor         flags=display="Vendor";slotselect;logical
+/odm             ext4    /dev/block/mapper/odm            flags=display="ODM";slotselect;logical
+/product         ext4    /dev/block/mapper/product        flags=display="Product";slotselect;logical
+/vendor_dlkm     ext4    /dev/block/mapper/vendor_dlkm    flags=display="Vendor DLKM";slotselect;logical
+
+# ---------- 物理分区 ----------
+/data            f2fs    /dev/block/by-name/userdata      flags=display="Data";wipeingui;wipeduringfactoryreset;encryptable=footer;length=-16384
+/cache           ext4    /dev/block/by-name/cache         flags=display="Cache";wipeingui;wipeduringfactoryreset
+/metadata        ext4    /dev/block/by-name/metadata      flags=display="Metadata";wipeduringfactoryreset
+/misc            emmc    /dev/block/by-name/misc          flags=display="Misc"
+/persist         ext4    /dev/block/by-name/ztepersist    flags=display="Persist"
+/blackbox        ext4    /dev/block/by-name/blackbox      flags=display="Blackbox"
+
+# ---------- 外部存储 ----------
+/external_sd     auto    /dev/block/mmcblk1p1             flags=display="MicroSD";storage;wipeingui;removable
+/usb_otg         auto    /dev/block/sda1                  flags=display="USB-OTG";storage;wipeingui;removable

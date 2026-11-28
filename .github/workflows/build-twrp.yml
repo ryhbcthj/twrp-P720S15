@@ -84,27 +84,42 @@ jobs:
           MKEOF
           echo "--- twrp_P720S15.mk ---"
           cat twrp_P720S15.mk
-          echo "--- 目录 ---"
-          ls -la
 
       - name: 编译 recovery
         run: |
           cd ~/twrp
           export ALLOW_MISSING_DEPENDENCIES=true
           export LC_ALL=C
+          set -o pipefail
           source build/envsetup.sh
-          lunch twrp_P720S15-eng
-          mka recoveryimage -j$(nproc) 2>&1 | tail -120
+          lunch twrp_P720S15-eng 2>&1 | tee /tmp/lunch.log
+          if mka recoveryimage -j$(nproc) > /tmp/build.log 2>&1; then
+            echo "编译成功"
+          else
+            echo "===== 编译失败，错误摘要 ====="
+            grep -n -E "error:|Error |FAILED|No rule|ninja: build stopped|\*\*\*" /tmp/build.log | tail -30 || true
+            echo "===== 末尾 40 行 ====="
+            tail -40 /tmp/build.log || true
+            echo "===== 输出到注解 ====="
+            grep -E "error:|FAILED|No rule|ninja: build stopped" /tmp/build.log | tail -6 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            exit 1
+          fi
+          ls -la out/target/product/P720S15/ | head -30
 
       - name: 收集产物
+        if: always()
         run: |
           mkdir -p out
-          ls -la ~/twrp/out/target/product/P720S15/ | head -40
+          cp /tmp/build.log out/ 2>/dev/null || true
+          cp /tmp/lunch.log out/ 2>/dev/null || true
           cp ~/twrp/out/target/product/P720S15/recovery.img out/ 2>/dev/null || true
           cp ~/twrp/out/target/product/P720S15/recovery.tar out/ 2>/dev/null || true
           ls -la out/ || true
 
       - name: 上传产物
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: twrp-P720S15

@@ -84,6 +84,18 @@ jobs:
           MKEOF
           echo "--- twrp_P720S15.mk ---"
           cat twrp_P720S15.mk
+          cat >> BoardConfig.mk <<'MKEOF'
+
+          # ===== 由 CI 强制补充：防止 TWRP 主题选择失败 =====
+          TW_THEME := portrait_hdpi
+          TARGET_SCREEN_WIDTH := 720
+          TARGET_SCREEN_HEIGHT := 1612
+          DEVICE_RESOLUTION := 720x1612
+          TW_MAX_BRIGHTNESS := 2047
+          TW_DEFAULT_BRIGHTNESS := 128
+          MKEOF
+          echo "--- BoardConfig.mk 关键项 ---"
+          grep -n -E "TW_THEME|SCREEN_|DEVICE_RESOLUTION|TARGET_PREBUILT_KERNEL|BOARD_BOOT_HEADER" BoardConfig.mk
 
       - name: 编译 recovery
         run: |
